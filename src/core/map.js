@@ -23,8 +23,8 @@ export const LAST_RULED_ROW = { C1: 61, C2: 46, C3: 48, C4: 70, C5: 50, C6: 40, 
 // Text styles. `sz` is the size in Excel points; long entries shrink from here.
 const N = 'Arial Narrow';
 export const STYLES = {
-  name: { font: N, sz: 10, b: 1, h: 'left', v: 'center', wrap: 0 },
-  nameWrap: { font: N, sz: 10, b: 1, h: 'left', v: 'center', wrap: 1 },
+  name: { font: N, sz: 10, b: 1, h: 'left', v: 'center', wrap: 0, indent: 1 },
+  nameWrap: { font: N, sz: 10, b: 1, h: 'left', v: 'center', wrap: 1, indent: 1 },
   ext: { font: N, sz: 8, b: 1, h: 'center', v: 'center', wrap: 1 },
   mid: { font: N, sz: 10, b: 1, h: 'center', v: 'center', wrap: 1 },
   addr: { font: N, sz: 8, b: 1, h: 'center', v: 'center', wrap: 1 },

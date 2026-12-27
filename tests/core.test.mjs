@@ -85,6 +85,20 @@ test('text always stays inside its cell', () => {
   }
 });
 
+test('left-aligned entries stand clear of the line beside them, in the PDF and in Excel', async () => {
+  const { placed, xlsx } = await generate(sample());
+  const zip = await JSZip.loadAsync(xlsx);
+  const styles = new Styles(await zip.file('xl/styles.xml').async('string'));
+  const ws = new SheetXml(await zip.file('xl/worksheets/sheet1.xml').async('string'));
+  const beside = placed.filter((i) => ['name', 'nameWrap'].includes(i.style));
+  assert.equal(beside.length, 16);
+  for (const i of beside) {
+    const gap = i.runs[0].x - geometry.sheets.C1.cells[i.cell][0];
+    assert.ok(gap > 9 && gap < 10.5, `${i.cell}: ${gap.toFixed(1)} pt`);
+    assert.match(styles.xfs[ws.styleOf(i.cell)], /horizontal="left"[^>]* indent="1"/, i.cell);
+  }
+});
+
 test('PDF: 8.5 x 13 in on every page, only the sheets in use', async () => {
   const pages = async (d) => (await PDFDocument.load((await generate(d)).pdf)).getPages().map((p) => [p.getWidth(), p.getHeight()]);
   assert.deepEqual(await pages(sample()), Array(4).fill([612, 936]));

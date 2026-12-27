@@ -110,8 +110,8 @@ export class Styles {
   }
 
   /** Same borders and fill as `xf`, with the given font, alignment and number format. */
-  derive(xf, { font, sz, b, i, h, v, wrap }, numFmt) {
-    const key = JSON.stringify([xf, font, sz, b, i, h, v, wrap, numFmt]);
+  derive(xf, { font, sz, b, i, h, v, wrap, indent }, numFmt) {
+    const key = JSON.stringify([xf, font, sz, b, i, h, v, wrap, indent, numFmt]);
     if (this.memo.has(key)) return this.memo.get(key);
     const fontId = this.#push(this.fonts,
       `<font>${b ? '<b/>' : ''}${i ? '<i/>' : ''}<sz val="${sz}"/><name val="${font}"/><family val="2"/></font>`);
@@ -119,7 +119,7 @@ export class Styles {
     const attrs = Object.fromEntries([...open.matchAll(/(\w+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
     Object.assign(attrs, { fontId, applyFont: 1, applyAlignment: 1 });
     if (numFmt !== undefined) Object.assign(attrs, { numFmtId: typeof numFmt === 'number' ? numFmt : this.numFmtId(numFmt), applyNumberFormat: 1 });
-    const align = `<alignment horizontal="${h}" vertical="${v}"${wrap ? ' wrapText="1"' : ''}/>`;
+    const align = `<alignment horizontal="${h}" vertical="${v}"${wrap ? ' wrapText="1"' : ''}${indent ? ` indent="${indent}"` : ''}/>`;
     const prot = /<protection[^>]*\/>/.exec(this.xfs[xf])?.[0] || '';
     const id = this.#push(this.xfs, `<xf ${Object.entries(attrs).map(([k, val]) => `${k}="${val}"`).join(' ')}>${align}${prot}</xf>`);
     this.memo.set(key, id);

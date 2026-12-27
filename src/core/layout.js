@@ -9,6 +9,7 @@ const DESCENT = 0.212;
 const LINE = 1.225; // Excel's line pitch for Arial Narrow
 const lineRoom = (sz) => sz * 1.15 + 1.6; // height Excel needs per wrapped line before it clips
 const PAD_X = 2.5; // Excel's inner cell margin, in points
+const INDENT = 10.4; // one step of Excel's own indent, in points (measured from its PDF export)
 const SLACK = 1.08; // screen and printer metrics differ slightly between machines
 const MIN_SIZE = 4.5;
 
@@ -33,7 +34,7 @@ export function createLayout(geometry, widths) {
   function fit(text, styleId, w, h) {
     const style = STYLES[styleId];
     const k = squeeze(style) * SLACK;
-    const room = w - PAD_X * 2;
+    const room = w - PAD_X * 2 - (style.indent ?? 0) * INDENT;
     for (let sz = style.sz; ; sz -= 0.5) {
       const lines = style.wrap ? wrap(text, room / sz, k) : [text];
       const wide = lines.some((l) => em(l) * k * sz > room);
@@ -61,7 +62,7 @@ export function createLayout(geometry, widths) {
       const runs = lines.map((text, i) => {
         const tw = em(text) * k * size;
         const pad = PAD_X * s * 0.8;
-        const left = style.h === 'center' ? x + (w - tw) / 2 : style.h === 'right' ? x + w - pad - tw : x + pad;
+        const left = style.h === 'center' ? x + (w - tw) / 2 : style.h === 'right' ? x + w - pad - tw : x + pad + (style.indent ?? 0) * INDENT * s;
         return { text, x: left, y: top + i * pitch + drop, size, k };
       });
       return { ...item, sz, ok, shrunk: sz < style.sz, runs };
