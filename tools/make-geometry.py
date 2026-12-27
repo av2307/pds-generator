@@ -5,7 +5,7 @@
 Excel reports cell positions in screen points; the PDF is laid out with printer
 metrics. Each column and row edge is therefore snapped to the ruled line that was
 actually drawn, and edges without a line are interpolated between their neighbours.
-Writes src/assets/{blank.pdf,geometry.json,page-*.png}.
+Writes src/assets/{blank.pdf,geometry.json}.
 """
 import json
 import re
@@ -152,8 +152,6 @@ for i, (name, g) in enumerate(excel.items()):
 
 shutil.copy(blank_path, assets / "blank.pdf")
 (assets / "geometry.json").write_text(json.dumps({"page": [612, 936], "sheets": out}, separators=(",", ":")), encoding="utf-8")
-for i, sid in enumerate(out):
-    blank[i].get_pixmap(dpi=130, colorspace=pymupdf.csRGB).save(assets / f"page-{sid}.png")
 
 if rest:
     sheets = list(out)

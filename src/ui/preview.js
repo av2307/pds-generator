@@ -21,6 +21,8 @@ export class Preview {
     this.svg = $('.sheet-scroll svg', root);
     this.sheet = 'C1';
     this.path = null;
+    this.svg.innerHTML = '<image/><g></g>';
+    this.layer = this.svg.lastChild;
     this.tabs.addEventListener('click', (e) => {
       const id = e.target.closest('button')?.dataset.sheet;
       if (id) { this.sheet = id; this.path = null; this.draw(); this.scroller.scrollTop = 0; }
@@ -30,14 +32,19 @@ export class Preview {
     this.svg.addEventListener('dblclick', (e) => { if (e.target.closest('.sig')) this.#moveTo(null); });
     this.svg.addEventListener('keydown', (e) => this.#nudge(e));
     const [out, fit, more] = ['out', 'fit', 'in'].map((v) => $(`[data-view=${v}]`, root));
-    new ResizeObserver(() => {
+    this.place = [0.5, 0];
+    this.scroller.addEventListener('scroll', () => { if (this.#size() === this.size) this.place = this.#where(); }, { passive: true });
+    const watch = new ResizeObserver(() => {
+      this.#settle();
       const z = this.zoom;
       if (!z) return;
       fit.textContent = `${Math.round(z * 100)}%`;
       fit.setAttribute('aria-label', `${fit.textContent}. Fit to the window`);
       out.setAttribute('aria-disabled', z <= ZOOMS[0]);
       more.setAttribute('aria-disabled', z >= ZOOMS.at(-1));
-    }).observe(this.svg);
+    });
+    watch.observe(this.svg);
+    watch.observe(this.scroller);
   }
 
   get zoom() { return this.svg.getBoundingClientRect().width / PAPER; }
@@ -51,7 +58,30 @@ export class Preview {
   /** The whole width of the page in view. */
   fit() { this.#resize('100%'); }
   /** Back to the size the page opens at. */
-  reset() { this.#resize(''); }
+  reset() {
+    this.svg.style.width = '';
+    this.svg.classList.remove('zoomed');
+    this.#settle();
+  }
+
+  /** What is at the middle of the view sideways, and at its top edge, as shares of the page. */
+  #where() {
+    const page = this.svg.getBoundingClientRect();
+    const view = this.scroller.getBoundingClientRect();
+    return [(view.left + this.scroller.clientWidth / 2 - page.left) / page.width, (view.top - page.top) / page.height];
+  }
+  #size() { return [this.svg.getBoundingClientRect().width, this.scroller.clientWidth].map(Math.round).join(); }
+  /** When the page or the view changes size, by full screen for one, the same line stays at the top. */
+  #settle() {
+    const size = this.#size();
+    if (size === this.size) return;
+    this.size = size;
+    const { width, height } = this.svg.getBoundingClientRect();
+    if (!width) return;
+    const [x, y] = this.#where();
+    this.scroller.scrollLeft += (this.place[0] - x) * width;
+    this.scroller.scrollTop += (this.place[1] - y) * height;
+  }
   #resize(width) {
     const { svg, scroller } = this;
     const view = scroller.getBoundingClientRect();
@@ -65,6 +95,8 @@ export class Preview {
     scroller.scrollLeft += b.left + ((x - a.left) / a.width) * b.width - x;
     scroller.scrollTop += b.top + ((y - a.top) / a.height) * b.height - y;
     if (seen) this.#reveal(this.locate(this.path).box, 'auto');
+    this.size = this.#size();
+    this.place = this.#where();
   }
   /** Scrolls a box into the middle of the view, or to its start when it is wider than the view. */
   #reveal([x, y, w], behavior) {
@@ -177,7 +209,15 @@ export class Preview {
     for (const b of this.tabs.children) b.setAttribute('aria-pressed', b.dataset.sheet === id);
 
     const rect = ([x, y, w, h], attrs) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" ${attrs}/>`;
-    const parts = [`<image href="assets/page-${id}.png" width="612" height="936"/>`];
+    // The page itself is a drawing made from the blank PDF, so it is as sharp as the PDF at any zoom.
+    // It is replaced only when another page is shown, not with every letter typed.
+    if (this.drawn !== id) {
+      this.drawn = id;
+      const page = document.createElementNS(this.svg.namespaceURI, 'image');
+      for (const [k, v] of Object.entries({ href: `assets/page-${id}.svg`, width: 612, height: 936 })) page.setAttribute(k, v);
+      this.svg.firstChild.replaceWith(page);
+    }
+    const parts = [];
     const spot = this.path && this.locate(this.path);
     if (spot?.sheet === id) {
       const grow = (n) => { const [x, y, w, h] = spot.box; return [x - n, y - n, w + n * 2, h + n * 2]; };
@@ -220,6 +260,6 @@ export class Preview {
     }
 
     this.svg.setAttribute('aria-label', `${TAB[id]} of the form as it will print (${SHEETS.find((s) => s.id === id).name.trim()})`);
-    this.svg.innerHTML = parts.join('');
+    this.layer.innerHTML = parts.join('');
   }
 }

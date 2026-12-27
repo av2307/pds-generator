@@ -13,4 +13,5 @@ $jobs | Wait-Job | Receive-Job | Out-Null
 $jobs | Remove-Job
 [IO.File]::WriteAllText("$tmp\cells.json", (node "$root\tools\list-cells.mjs"))
 python "$root\tools\make-geometry.py" "$tmp\blank.pdf" "$tmp\ticked.pdf" "$tmp\geom.json" "$tmp\cells.json"
+python "$root\tools\make-pages.py"
 python "$root\tools\measure-borders.py" "$root\src\assets\blank.pdf"
