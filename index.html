@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en-PH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Lets the browser itself guarantee that entries are never sent anywhere else. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>PDS Generator: CS Form No. 212, Revised 2026</title>
+<meta name="description" content="Fill in your Personal Data Sheet once and get the Excel and PDF files, both 8.5 × 13 inches. Your entries stay in your browser.">
+<meta name="theme-color" content="#e9ebee">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#form">Skip to the form</a>
+<div class="photo" aria-hidden="true"></div>
+
+<div class="window">
+  <header class="glass">
+    <div class="brand">
+      <h1>PDS Generator</h1>
+      <p>Unofficial helper for CS Form No. 212</p>
+    </div>
+    <p id="saved" role="status"></p>
+    <label class="jump"><span class="sr">Section</span><select id="section-pick"></select></label>
+    <button type="button" class="see-sheet" data-toggle-sheet>See the form</button>
+    <button type="button" id="menu" aria-label="Menu" aria-expanded="false" aria-controls="actions"><span></span></button>
+    <div class="actions" id="actions">
+      <button type="button" class="plain" id="import">Import</button>
+      <button type="button" class="plain" id="copy">Save a copy</button>
+      <button type="button" class="plain" id="reset">Start over</button>
+      <button type="button" class="plain menu-only" data-about>About and Disclaimer</button>
+      <button type="button" class="solid" id="create">Create Excel and PDF</button>
+    </div>
+    <input type="file" id="file" accept=".xlsx,.json" class="sr" tabindex="-1" aria-label="Import a PDS in Excel or a saved copy">
+  </header>
+
+  <nav class="glass" aria-label="Sections">
+    <ol id="sections"></ol>
+    <div class="progress">
+      <p id="progress-text"></p>
+      <progress id="progress" max="100" value="0" aria-labelledby="progress-text"></progress>
+    </div>
+    <button type="button" class="about-link" data-about>About and Disclaimer</button>
+  </nav>
+
+  <main class="glass">
+    <div id="title"></div>
+    <div id="form"></div>
+    <div id="pager" class="glass"></div>
+  </main>
+
+  <aside id="sheet" class="glass" aria-label="The form as it will print">
+    <div class="sheet-bar">
+      <div class="sheet-tabs segments"></div>
+    </div>
+    <div class="sheet-scroll"><svg viewBox="0 0 612 936" role="img"></svg></div>
+  </aside>
+</div>
+
+<div id="toast" role="status"></div>
+<dialog id="confirm"></dialog>
+
+<dialog id="about" aria-labelledby="about-title">
+  <div class="about-text">
+    <h2 id="about-title" tabindex="-1" autofocus>About</h2>
+    <p>This site helps people fill in the Personal Data Sheet (PDS), CS Form No. 212, Revised 2026, which is used when applying for or working in government.</p>
+    <p>It is for anyone who finds the form hard to fill in, and for people who have no computer or no Microsoft Excel. You can answer it on a phone, then print the PDF at a computer shop, a library or a friend’s house.</p>
+    <p>You type each answer once. The site puts it in the right box and creates the Excel and PDF files.</p>
+    <p><em>by: ALDVJR</em></p>
+
+    <h2>Disclaimer</h2>
+    <ul>
+      <li><strong>The form belongs to the CSC.</strong> The Personal Data Sheet is an official form of the Civil Service Commission of the Philippines. This site does not own it and claims no rights to it.</li>
+      <li><strong>This is not a CSC website.</strong> It is an independent helper. It is not made, approved or endorsed by the Civil Service Commission.</li>
+      <li><strong>It does not submit anything.</strong> It only creates files for you. You still print, sign and submit your PDS yourself.</li>
+      <li><strong>You are responsible for your answers.</strong> You sign the PDS under oath, and false information can lead to administrative or criminal cases. Read every page before you sign it.</li>
+      <li><strong>The layout is slightly adjusted.</strong> The wording is the CSC’s. Margins and row heights were changed a little so that every page prints evenly on 8.5&nbsp;×&nbsp;13&nbsp;inch paper.</li>
+      <li><strong>Follow the office you are applying to.</strong> Some offices may accept only the original file from the CSC. If you are not sure, ask their HR, or get the form from <a href="https://www.csc.gov.ph" target="_blank" rel="noopener noreferrer">csc.gov.ph</a>.</li>
+      <li><strong>The Work Experience Sheet is separate.</strong> This site does not make it. The CSC guide asks for it together with the PDS when you apply for a vacant position.</li>
+      <li><strong>There is no guarantee.</strong> The site is provided as it is and may contain mistakes. Check your files before you use them.</li>
+    </ul>
+
+    <h2>Your privacy</h2>
+    <p>Everything you type, and your photo and signature, stay in this browser on this device. Nothing is uploaded, and the people who run this site cannot see it.</p>
+    <p>On a shared or rented computer, choose Start over before you leave, and delete the files you downloaded.</p>
+  </div>
+  <form method="dialog"><button class="solid">Close</button></form>
+</dialog>
+<noscript>This form needs JavaScript to fill in your PDS.</noscript>
+</body>
+</html>
