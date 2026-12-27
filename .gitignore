@@ -1,0 +1,10 @@
+# Filled-in personal data sheets: never publish these.
+References/
+*.pds.json
+PDS*.xlsx
+PDS*.pdf
+
+node_modules/
+dist/
+.claude/
+*.log
