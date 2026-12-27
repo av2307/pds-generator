@@ -21,7 +21,7 @@ export function fullData() {
   for (const [path, t] of Object.entries(TABLES)) {
     const count = [t.main, t.cont].filter(Boolean).reduce((n, s) => n + s.to - s.from + 1, 0);
     const rows = Array.from({ length: count }, (_, i) => Object.fromEntries(Object.entries(t.cols).map(([k, c]) => [
-      k, c[2] === 'date' ? '30/11/2001' : c[2] ? String(i + 1) : k === 'gov' ? 'Y' : k === 'grade' ? '15-1' : `${i + 1} ${long}`])));
+      k, c[2] === 'date' ? '30/11/2001' : c[2] === 'rating' ? (i + 1).toFixed(2) : c[2] ? String(i + 1) : k === 'gov' ? 'Y' : k === 'grade' ? '15-1' : `${i + 1} ${long}`])));
     if (path.startsWith('family.')) d.family[path.slice(7)] = rows; else d[path] = rows;
   }
   for (let i = 0; i < 37; i++) d.education.push({ level: 'graduate', school: long, course: `Course ${i}`, from: '2000', to: '2002', units: '', year: '2002', honors: '' });
@@ -100,9 +100,17 @@ test('Excel: Folio paper on every sheet, controls kept, and it reads back the sa
     const back = await readXlsx(xlsx, countries);
     d.sign.date = '';
     if (d.personal.permSame) d.personal.perm = { ...d.personal.res };
-    for (const r of d.eligibility) if (r.rating) r.rating = String(+r.rating);
     assert.deepEqual(back, normalize({ ...d, options: back.options }));
   }
+});
+
+test('Excel: ratings and salaries keep their last zero when read back', async () => {
+  const d = sample();
+  const typed = [['85.20', '25000.50'], ['90.00', '25000'], ['85.205', '30100.25'], ['', '']];
+  d.eligibility = typed.map(([rating], i) => ({ ...d.eligibility[0], title: `Exam ${i}`, rating }));
+  d.work = typed.map(([, salary], i) => ({ ...d.work[0], title: `Job ${i}`, salary }));
+  const back = await readXlsx((await generate(d)).xlsx, countries);
+  assert.deepEqual(back.eligibility.map((r, i) => [r.rating, back.work[i].salary]), typed);
 });
 
 test('Excel: pictures are added with valid references', async () => {
