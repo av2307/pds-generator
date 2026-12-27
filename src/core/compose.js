@@ -1,7 +1,7 @@
 // Turns a person's data into the exact list of things to put on the form.
 // Both writers and the preview consume this, so they always agree.
 import { FIELDS, TABLES, EDUCATION, EDU_LEVELS, CHECKS, DETAILS, COUNTRY, SIGN, SHEETS, cellRef } from './map.js';
-import { get, hasContent, parseNumber } from './data.js';
+import { get, hasContent, parseNumber, tidyAmount, twoDecimals } from './data.js';
 
 // Blank means "missing", not "not applicable", so these never become N/A.
 export const REQUIRED = {
@@ -30,8 +30,7 @@ export const REQUIRED = {
   'govId.issued': 'Date and place of issuance',
 };
 
-const peso = new Intl.NumberFormat('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const NUMBER_TEXT = { money: (n) => `₱${peso.format(n)}`, rating: (n) => n.toFixed(2), hours: (n) => n.toFixed(1) };
+const NUMBER_TEXT = { money: (n) => `₱${tidyAmount(n, 'money')}`, rating: (n) => tidyAmount(n, 'rating'), hours: (n) => n.toFixed(1) };
 
 /** @returns {{items: object[], checks: Record<string,string[]>, country: string, sheets: string[], overflow: object[]}} */
 export function compose(data) {
@@ -49,7 +48,7 @@ export function compose(data) {
     if (!text) { if (!na) return; text = 'N/A'; }
     const item = { sheet, cell, style, text, path };
     const n = NUMBER_TEXT[type] ? parseNumber(text) : null;
-    if (n !== null) { item.num = n; item.text = NUMBER_TEXT[type](n); }
+    if (n !== null) { item.num = type === 'hours' ? n : twoDecimals(n); item.text = NUMBER_TEXT[type](n); }
     items.push(item);
     used.add(sheet);
   };

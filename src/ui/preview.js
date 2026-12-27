@@ -9,6 +9,9 @@ const TAB = {
   C8: 'More schools', C9: 'More eligibility', C10: 'More voluntary', C11: 'More other info',
 };
 
+const PAPER = 816; // 8.5 inches on screen, so 100% is the size of the real paper
+const ZOOMS = [0.25, 0.4, 0.5, 0.65, 0.8, 1, 1.25, 1.5, 2, 2.5, 3, 4];
+
 export class Preview {
   constructor({ root, geometry, onPick, onMove }) {
     this.onMove = onMove;
@@ -26,6 +29,49 @@ export class Preview {
     this.svg.addEventListener('pointerdown', (e) => this.#grab(e));
     this.svg.addEventListener('dblclick', (e) => { if (e.target.closest('.sig')) this.#moveTo(null); });
     this.svg.addEventListener('keydown', (e) => this.#nudge(e));
+    const [out, fit, more] = ['out', 'fit', 'in'].map((v) => $(`[data-view=${v}]`, root));
+    new ResizeObserver(() => {
+      const z = this.zoom;
+      if (!z) return;
+      fit.textContent = `${Math.round(z * 100)}%`;
+      fit.setAttribute('aria-label', `${fit.textContent}. Fit to the window`);
+      out.setAttribute('aria-disabled', z <= ZOOMS[0]);
+      more.setAttribute('aria-disabled', z >= ZOOMS.at(-1));
+    }).observe(this.svg);
+  }
+
+  get zoom() { return this.svg.getBoundingClientRect().width / PAPER; }
+
+  /** The next size up or down. The ringed box stays in view; without one, the middle of the view does. */
+  zoomBy(way) {
+    const now = this.zoom;
+    const next = way > 0 ? ZOOMS.find((z) => z > now * 1.05) : ZOOMS.findLast((z) => z < now * 0.95);
+    if (next) this.#resize(`${next * PAPER}px`);
+  }
+  /** The whole width of the page in view. */
+  fit() { this.#resize('100%'); }
+  /** Back to the size the page opens at. */
+  reset() { this.#resize(''); }
+  #resize(width) {
+    const { svg, scroller } = this;
+    const view = scroller.getBoundingClientRect();
+    const [x, y] = [view.left + scroller.clientWidth / 2, view.top + scroller.clientHeight / 2];
+    const a = svg.getBoundingClientRect();
+    const ring = $('.edge', svg)?.getBoundingClientRect();
+    const seen = ring && ring.bottom > view.top && ring.top < view.bottom && ring.right > view.left && ring.left < view.right;
+    svg.style.width = width;
+    svg.classList.toggle('zoomed', !!width);
+    const b = svg.getBoundingClientRect();
+    scroller.scrollLeft += b.left + ((x - a.left) / a.width) * b.width - x;
+    scroller.scrollTop += b.top + ((y - a.top) / a.height) * b.height - y;
+    if (seen) this.#reveal(this.locate(this.path).box, 'auto');
+  }
+  /** Scrolls a box into the middle of the view, or to its start when it is wider than the view. */
+  #reveal([x, y, w], behavior) {
+    const { svg, scroller } = this;
+    const scale = svg.getBoundingClientRect().width / 612;
+    const wide = w * scale > scroller.clientWidth - 40;
+    scroller.scrollTo({ top: y * scale - scroller.clientHeight * 0.35, left: wide ? x * scale - 6 : (x + w / 2) * scale - scroller.clientWidth / 2, behavior });
   }
 
   #signature(moved = this.data.sign.moved) {
@@ -114,10 +160,7 @@ export class Preview {
     if (spot) this.sheet = spot.sheet;
     this.draw();
     if (!spot) return;
-    const scale = this.svg.clientWidth / 612;
-    const top = spot.box[1] * scale - this.scroller.clientHeight * 0.35;
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.scroller.scrollTo({ top, behavior: calm ? 'auto' : 'smooth' });
+    this.#reveal(spot.box, matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
   }
 
   show(sheet) { this.sheet = sheet; this.path = null; this.draw(); this.scroller.scrollTop = 0; }
@@ -136,7 +179,13 @@ export class Preview {
     const rect = ([x, y, w, h], attrs) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" ${attrs}/>`;
     const parts = [`<image href="assets/page-${id}.png" width="612" height="936"/>`];
     const spot = this.path && this.locate(this.path);
-    if (spot?.sheet === id) parts.push(rect(spot.box, 'class="mark"'));
+    if (spot?.sheet === id) {
+      const grow = (n) => { const [x, y, w, h] = spot.box; return [x - n, y - n, w + n * 2, h + n * 2]; };
+      const [x, y, w, h] = grow(14);
+      // A clear pane laid over the box: nothing inside it is tinted, and its shade falls outside.
+      parts.push(`<filter id="halo" filterUnits="userSpaceOnUse" x="${x}" y="${y}" width="${w}" height="${h}"><feGaussianBlur stdDeviation="3.6"/><feComposite in2="SourceAlpha" operator="out"/></filter>`,
+        rect(grow(2.2), 'class="halo" rx="3.4" filter="url(#halo)"'), rect(grow(1.1), 'class="rim" rx="2.4"'), rect(grow(2.2), 'class="edge" rx="3.4"'));
+    }
     for (const i of this.placed) {
       if (i.sheet !== id) continue;
       for (const r of i.runs) parts.push(`<text transform="translate(${r.x.toFixed(2)} ${r.y.toFixed(2)}) scale(${r.k} 1)" font-size="${r.size.toFixed(2)}">${esc(r.text)}</text>`);

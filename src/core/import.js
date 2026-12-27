@@ -36,12 +36,6 @@ async function readPictures(zip, parts, geometry) {
   return found;
 }
 
-/** Excel stores 85.20 as 85.2. Ratings, and salaries with centavos, get their two decimals back. */
-function numberText(n, type) {
-  const two = n.toFixed(2);
-  return +two === n && (type === 'rating' || (type === 'money' && n % 1)) ? two : String(n);
-}
-
 export async function readXlsx(bytes, countries, geometry) {
   let zip;
   try { zip = await JSZip.loadAsync(bytes); } catch { throw new NotAPds('This file is not an Excel workbook (.xlsx).'); }
@@ -87,7 +81,7 @@ export async function readXlsx(bytes, countries, geometry) {
   const read = (sheet, ref, type) => {
     const v = raw(sheet, ref);
     if (v === null || typeof v === 'boolean') return '';
-    if (typeof v === 'number') return type === 'date' && v > 366 ? dateText(v, sheet, ref) : numberText(v, type);
+    if (typeof v === 'number') return type === 'date' && v > 366 ? dateText(v, sheet, ref) : String(v);
     const t = v.replace(/\s+/g, ' ').trim();
     return /^n\s*\/\s*a\.?$/i.test(t) ? '' : t;
   };

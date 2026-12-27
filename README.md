@@ -43,7 +43,7 @@ Excel can only print at 8.5 × 13 if the printer driver offers that size (often 
 | `src/core/` | Layout, Excel writer, PDF writer, Excel reader, checks |
 | `src/ui/` | The form and the live preview |
 | `src/assets/template.xlsx`, `blank.pdf` | The official form with every entry removed |
-| `src/sample.js` | A made-up person for trying the app and for tests |
+| `tests/sample.js` | A made-up person for the tests |
 
 ### When the CSC revises the form
 

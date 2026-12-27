@@ -74,6 +74,8 @@ export function normalize(saved) {
   const out = merge(emptyData(), saved);
   const rows = (path, src) => (Array.isArray(src) ? src : []).filter((r) => r && typeof r === 'object').map((r) => merge(emptyRow[path](), r));
   for (const k of ['eligibility', 'work', 'voluntary', 'training', 'skills', 'recognitions', 'memberships']) out[k] = rows(k, saved?.[k]);
+  for (const r of out.eligibility) r.rating = tidyAmount(r.rating, 'rating');
+  for (const r of out.work) r.salary = tidyAmount(r.salary, 'money');
   out.family.children = rows('family.children', saved?.family?.children);
   out.family.moreSpouses = rows('family.moreSpouses', saved?.family?.moreSpouses);
   const levels = emptyData().education.map((r) => r.level);
@@ -104,7 +106,18 @@ export function parseDate(s) {
 
 export function parseNumber(s) {
   const t = String(s ?? '').replace(/^(?:₱|php|p)\s*/i, '').replace(/[,\s]/g, '').replace(/%$/, '');
-  return /^\d+(\.\d+)?$/.test(t) ? +t : null;
+  return /^\d+(\.\d*)?$/.test(t) ? +t : null;
+}
+
+/** Ratings and monthly salaries always have two decimals: in the entry box, the PDF and the Excel file alike. */
+export const twoDecimals = (n) => Math.round(+(n * 100).toPrecision(15)) / 100;
+const amount = {
+  rating: new Intl.NumberFormat('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false }),
+  money: new Intl.NumberFormat('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+};
+export function tidyAmount(s, type) {
+  const n = parseNumber(s);
+  return n === null ? s : amount[type].format(twoDecimals(n));
 }
 
 /** Adds the slashes while a date is being typed; leaves words such as N/A alone. */

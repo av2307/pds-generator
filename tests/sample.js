@@ -1,5 +1,5 @@
 // A made-up person, for trying the app and for tests. Not anyone's real record.
-import { normalize } from './core/data.js';
+import { normalize } from '../src/core/data.js';
 
 export const sample = () => normalize({
   personal: {

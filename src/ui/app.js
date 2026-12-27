@@ -1,12 +1,11 @@
 import geometry from '../assets/geometry.json';
 import widths from '../assets/widths.json';
 import countries from '../assets/countries.json';
-import { emptyData, emptyRow, get, set, hasContent, normalize, parseDate, typeDate, tidyDate, toIso, fromIso, dateInWords } from '../core/data.js';
+import { emptyData, emptyRow, get, set, hasContent, normalize, parseDate, typeDate, tidyDate, tidyAmount, toIso, fromIso, dateInWords } from '../core/data.js';
 import { compose, REQUIRED } from '../core/compose.js';
 import { createLayout } from '../core/layout.js';
 import { review, SECTIONS, sectionOf } from '../core/review.js';
 import { EDU_LEVELS } from '../core/map.js';
-import { sample } from '../sample.js';
 import { h, $ } from './dom.js';
 import { Preview } from './preview.js';
 import { fitLenses } from './lens.js';
@@ -34,7 +33,6 @@ const preview = new Preview({
   onMove: (sheet, by) => {
     if (by) data.sign.moved[sheet] = by; else delete data.sign.moved[sheet];
     changed();
-    if (section === 'finish') render();
   },
 });
 
@@ -97,7 +95,7 @@ function control(fd, path) {
   const input = h('input', {
     ...common, type: ['tel', 'email'].includes(fd.type) ? fd.type : 'text', value, inputMode: fd.type === 'date' ? 'numeric' : fd.inputMode,
     placeholder: fd.placeholder ?? emptyText(path), maxLength: fd.maxLength ?? 300, class: fd.keepCase ? 'as-is' : undefined,
-    'data-kind': fd.type === 'date' ? 'date' : undefined, 'aria-describedby': `${path}!`,
+    'data-kind': fd.type === 'date' ? 'date' : fd.amount, 'aria-describedby': `${path}!`,
   });
   if (fd.type === 'date') return dateControl(input, fd);
   if (!fd.list) return input;
@@ -156,7 +154,6 @@ const toggle = (path, label, sentence) => h('label', { class: `row switch${sente
 const note = (...text) => h('p', { class: 'note' }, ...text);
 const group = (title, ...body) => h('section', { class: 'group' }, title && h('h3', {}, title), ...body);
 const button = (label, onclick, cls) => h('button', { type: 'button', class: cls, onclick }, label);
-const aboutLink = (label) => h('button', { type: 'button', class: 'inline', onclick: openAbout }, label);
 const addButton = (label, onclick) => button(label, onclick, 'add');
 
 /* ---------- repeating entries ---------- */
@@ -242,8 +239,7 @@ const views = {
     return [
       blank && group('Start here',
         note('Fill in the boxes and the printed form fills in as you type. When you finish, create the Excel and PDF files together. Both are 8.5\u00a0×\u00a013\u00a0inches.'),
-        h('div', { class: 'under' }, button('Import my 2026 PDS (Excel)', () => $('#file').click()), button('Try it with sample entries', () => replaceData(sample()), 'plain')),
-        note('The PDS is a form of the Civil Service Commission (CSC). This site is an independent helper, not a CSC website. ', aboutLink('Read the disclaimer'))),
+        h('div', { class: 'under' }, button('Import my 2026 PDS (Excel)', () => $('#file').click()))),
       group(null, rows(PERSONAL.name)),
       group(null, h('div', { class: 'rows' },
         PERSONAL.birth.map((x) => row(x)),
@@ -307,8 +303,7 @@ const views = {
   finish: () => [
     group('Photo and signature', note('Both are optional. Skip them if you will paste a photo and sign by hand.'), h('div', { class: 'rows' },
       upload('sign.photo', 'Photo', 'Taken within the last 6 months. Prints at 3.5\u00a0×\u00a04.5\u00a0cm.'),
-      upload('sign.signature', 'E-signature', data.sign.signature ? 'On every page. Drag it on the form to move it; page 4 stays in its box.' : 'A clear photo or scan on white paper.',
-        Object.keys(data.sign.moved).length > 0 && button('Put back in place', () => { data.sign.moved = {}; changed(); render(); }, 'plain')),
+      upload('sign.signature', 'E-signature', data.sign.signature ? 'On every page. Drag it on the form to move it; page 4 stays in its box.' : 'A clear photo or scan on white paper.'),
       h('div', { class: 'row' }, h('label', { htmlFor: 'sign.date' }, 'Date accomplished'),
         h('div', { class: 'field' }, h('div', { class: 'with-button' }, control({ type: 'date', label: 'Date accomplished', placeholder: 'Blank, to write by hand' }, 'sign.date'),
           button('Today', () => { const t = new Date(); data.sign.date = [t.getDate(), t.getMonth() + 1].map((n) => String(n).padStart(2, '0')).concat(t.getFullYear()).join('/'); changed(); render(); })),
@@ -320,7 +315,7 @@ const views = {
   ],
 };
 
-function upload(path, label, hint, extra) {
+function upload(path, label, hint) {
   const value = get(data, path);
   return h('div', { class: 'row upload' },
     h('div', { class: 'label' }, label, note(hint)),
@@ -329,8 +324,7 @@ function upload(path, label, hint, extra) {
       h('div', { class: 'under' },
         h('label', { class: 'button' }, value ? 'Replace' : 'Choose a file',
           h('input', { type: 'file', accept: 'image/*', class: 'sr', id: path, 'data-upload': path })),
-        value && button('Remove', () => { set(data, path, null); if (path === 'sign.signature') data.sign.moved = {}; changed(); render(); }, 'plain danger'),
-        value && extra)));
+        value && button('Remove', () => { set(data, path, null); if (path === 'sign.signature') data.sign.moved = {}; changed(); render(); }, 'plain danger'))));
 }
 
 const fileRow = (label, blob, name) => h('div', { class: 'row file' },
@@ -393,8 +387,7 @@ function render() {
   form.replaceChildren(
     ...views[section]().flat().filter(Boolean),
     h('footer', {},
-      h('p', {}, 'Your entries stay in this browser and are never uploaded. On a shared computer, choose Start over when you finish.'),
-      h('p', {}, 'The PDS is a form of the Civil Service Commission (CSC). This is an independent helper, not a CSC website. ', aboutLink('About and disclaimer'))));
+      h('p', {}, 'Your entries stay in this browser and are never uploaded. On a shared computer, choose Start over when you finish.')));
   $('#pager').replaceChildren(...[
       i > 0 ? h('button', { type: 'button', 'aria-label': `Back: ${SECTIONS[i - 1].title}`, onclick: () => open(SECTIONS[i - 1].id) }, 'Back') : h('span'),
       i < SECTIONS.length - 1 && h('button', { type: 'button', class: 'solid', onclick: () => open(SECTIONS[i + 1].id) }, `Next: ${SECTIONS[i + 1].title}`),
@@ -416,6 +409,7 @@ function open(id, { keepSheet } = {}) {
 }
 
 /** On phones and tablets the printed form takes the place of the entries, under the same top bar. */
+const narrow = matchMedia('(max-width: 1180px)');
 let entriesAt = 0;
 function showSheet(on, { samePlace } = {}) {
   const { classList } = document.body;
@@ -429,8 +423,30 @@ function showSheet(on, { samePlace } = {}) {
   else preview.draw();
 }
 
+/** Gives the whole window to the printed form: the real full screen where the browser allows it. */
+function fullSheet(on) {
+  const { classList } = document.body;
+  if (on === classList.contains('full-sheet')) return;
+  classList.toggle('full-sheet', on);
+  const b = $('[data-view=full]');
+  b.title = on ? 'Exit full screen' : 'Full screen';
+  b.setAttribute('aria-label', b.title);
+  if (on) document.documentElement.requestFullscreen?.().catch(() => {});
+  else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  preview.reset();
+}
+
+/** One step smaller: from full screen to its usual place, then out of the way. "See the form" brings it back. */
+function minimizeSheet() {
+  if (document.body.classList.contains('full-sheet')) { fullSheet(false); return; }
+  if (narrow.matches) showSheet(false, { samePlace: true });
+  else document.body.classList.add('no-sheet');
+  $('[data-toggle-sheet]').focus({ preventScroll: true });
+}
+
 /** Opens the section that holds an entry and puts the cursor in it. */
 function goTo(path) {
+  fullSheet(false);
   showSheet(false);
   const id = sectionOf(path);
   const parts = path.split('.');
@@ -476,6 +492,7 @@ function toast(message, action, onAction) {
 
 async function create() {
   if (creating) return;
+  fullSheet(false);
   showSheet(false);
   if (section !== 'finish') open('finish');
   creating = true;
@@ -633,10 +650,11 @@ form.addEventListener('change', async (e) => {
   } else if (el.tagName === 'SELECT' && 'render' in el.dataset) {
     render();
     document.getElementById(path)?.focus({ preventScroll: true });
-  } else if (el.dataset.kind === 'date') {
-    const tidy = tidyDate(el.value);
+  } else if (el.dataset.kind) {
+    const isDate = el.dataset.kind === 'date';
+    const tidy = isDate ? tidyDate(el.value) : tidyAmount(el.value, el.dataset.kind);
     if (tidy !== el.value) { el.value = tidy; set(data, path, tidy); el.closest('.entry')?.dispatchEvent(new Event('entry-changed')); changed(); }
-    checkDate(el);
+    if (isDate) checkDate(el);
   }
 });
 form.addEventListener('focusin', (e) => { if (e.target.dataset.path) preview.focus(e.target.dataset.path); });
@@ -661,7 +679,23 @@ $('#reset').addEventListener('click', async () => {
 });
 $('#create').addEventListener('click', create);
 $('#section-pick').addEventListener('change', (e) => { showSheet(false); open(e.target.value); });
-$('[data-toggle-sheet]').addEventListener('click', () => showSheet(!document.body.classList.contains('show-sheet'), { samePlace: true }));
+$('[data-toggle-sheet]').addEventListener('click', () => {
+  if (narrow.matches) { showSheet(!document.body.classList.contains('show-sheet'), { samePlace: true }); return; }
+  document.body.classList.remove('no-sheet');
+  preview.focus(preview.path);
+  $('[data-view=less]').focus({ preventScroll: true });
+});
+narrow.addEventListener('change', () => { showSheet(false); document.body.classList.remove('no-sheet'); });
+$('.sheet-tools').addEventListener('click', (e) => {
+  const act = e.target.closest('button')?.dataset.view;
+  if (act === 'in') preview.zoomBy(1);
+  else if (act === 'out') preview.zoomBy(-1);
+  else if (act === 'fit') preview.fit();
+  else if (act === 'less') minimizeSheet();
+  else if (act === 'full') fullSheet(!document.body.classList.contains('full-sheet'));
+});
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) fullSheet(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('dialog[open]')) fullSheet(false); });
 
 const menu = $('#menu');
 const setMenu = (on) => menu.setAttribute('aria-expanded', on);

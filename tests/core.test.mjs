@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 import { PDFDocument } from 'pdf-lib';
-import { sample } from '../src/sample.js';
+import { sample } from './sample.js';
 import { emptyData, normalize, parseDate, parseNumber, typeDate, tidyDate, toIso, fromIso, dateInWords } from '../src/core/data.js';
 import { compose } from '../src/core/compose.js';
-import { allDataCells, TABLES, DETAILS, SIGN } from '../src/core/map.js';
+import { allDataCells, SHEETS, TABLES, DETAILS, SIGN } from '../src/core/map.js';
+import { SheetXml, Styles } from '../src/core/ooxml.js';
 import { readXlsx, NotAPds } from '../src/core/import.js';
 import { photoBox, signatureBox } from '../src/core/layout.js';
 import { C4_PICTURE_SCALE } from '../src/core/xlsx.js';
@@ -21,7 +22,7 @@ export function fullData() {
   for (const [path, t] of Object.entries(TABLES)) {
     const count = [t.main, t.cont].filter(Boolean).reduce((n, s) => n + s.to - s.from + 1, 0);
     const rows = Array.from({ length: count }, (_, i) => Object.fromEntries(Object.entries(t.cols).map(([k, c]) => [
-      k, c[2] === 'date' ? '30/11/2001' : c[2] === 'rating' ? (i + 1).toFixed(2) : c[2] ? String(i + 1) : k === 'gov' ? 'Y' : k === 'grade' ? '15-1' : `${i + 1} ${long}`])));
+      k, c[2] === 'date' ? '30/11/2001' : c[2] ? String(i + 1) : k === 'gov' ? 'Y' : k === 'grade' ? '15-1' : `${i + 1} ${long}`])));
     if (path.startsWith('family.')) d.family[path.slice(7)] = rows; else d[path] = rows;
   }
   for (let i = 0; i < 37; i++) d.education.push({ level: 'graduate', school: long, course: `Course ${i}`, from: '2000', to: '2002', units: '', year: '2002', honors: '' });
@@ -104,13 +105,39 @@ test('Excel: Folio paper on every sheet, controls kept, and it reads back the sa
   }
 });
 
-test('Excel: ratings and salaries keep their last zero when read back', async () => {
+test('ratings and salaries always have two decimals: box, PDF and Excel', async () => {
+  const typed = [['85.2', '25000'], ['90', '₱1234567.5'], ['85.205', 'PHP 30,100.129'], ['75.', '500.'], ['Passed', '1,000 per day'], ['', '']];
+  const boxes = [['85.20', '25,000.00'], ['90.00', '1,234,567.50'], ['85.21', '30,100.13'], ['75.00', '500.00'], ['Passed', '1,000 per day'], ['', '']];
+  const printed = [['85.20', '₱25,000.00'], ['90.00', '₱1,234,567.50'], ['85.21', '₱30,100.13'], ['75.00', '₱500.00'], ['Passed', '1,000 per day'], ['N/A', 'N/A']];
   const d = sample();
-  const typed = [['85.20', '25000.50'], ['90.00', '25000'], ['85.205', '30100.25'], ['', '']];
-  d.eligibility = typed.map(([rating], i) => ({ ...d.eligibility[0], title: `Exam ${i}`, rating }));
-  d.work = typed.map(([, salary], i) => ({ ...d.work[0], title: `Job ${i}`, salary }));
-  const back = await readXlsx((await generate(d)).xlsx, countries);
-  assert.deepEqual(back.eligibility.map((r, i) => [r.rating, back.work[i].salary]), typed);
+  d.options.caps = false;
+  // Long enough to run on to the extra sheets, so that those cells are checked as well.
+  const many = (list, n) => Array.from({ length: n }, (_, i) => list[i % list.length]);
+  d.eligibility = many(typed, 18).map(([rating], i) => ({ ...d.eligibility[0], title: `Exam ${i}`, rating }));
+  d.work = many(typed, 48).map(([, salary], i) => ({ ...d.work[0], title: `Job ${i}`, salary }));
+  const { plan, xlsx } = await generate(d);
+
+  const zip = await JSZip.loadAsync(xlsx);
+  const styles = new Styles(await zip.file('xl/styles.xml').async('string'));
+  const code = (xf) => { const id = /numFmtId="(\d+)"/.exec(xf)[1]; return id === '2' ? '0.00' : /formatCode="([^"]*)"/.exec(styles.numFmts.find((f) => f.includes(`numFmtId="${id}"`)))[1]; };
+  for (const [path, key, col] of [['eligibility', 'rating', 0], ['work', 'salary', 1]]) {
+    const t = TABLES[path];
+    const cells = [t.main, t.cont].flatMap((s, i) => Array.from({ length: s.to - s.from + 1 }, (_, r) => [s.sheet, `${t.cols[key][i]}${s.from + r}`]));
+    const used = cells.slice(0, d[path].length);
+    assert.ok(new Set(used.map(([s]) => s)).size === 2, 'reaches the extra sheet');
+    for (const [i, [sheet, cell]] of used.entries()) {
+      const want = printed[i % printed.length][col];
+      assert.equal(at(plan, sheet, cell), want);
+      const ws = new SheetXml(await zip.file(`xl/worksheets/${SHEETS.find((s) => s.id === sheet).part}.xml`).async('string'));
+      if (!/^₱?[\d,]+\.\d\d$/.test(want)) continue;
+      assert.match(code(styles.xfs[ws.styleOf(cell)]), /0\.00$/, `${sheet}!${cell} shows two decimals`);
+      assert.equal(+/<v>([^<]*)<\/v>/.exec(ws.cell(cell).body)[1], +want.replace(/[₱,]/g, ''), `${sheet}!${cell} stores what it shows`);
+    }
+  }
+  const back = await readXlsx(xlsx, countries);
+  assert.deepEqual(back.eligibility.map((r) => r.rating), many(boxes, 18).map(([r]) => r));
+  assert.deepEqual(back.work.map((r) => r.salary), many(boxes, 48).map(([, s]) => s));
+  assert.deepEqual(normalize(d).work.map((r) => r.salary), many(boxes, 48).map(([, s]) => s));
 });
 
 test('Excel: pictures are added with valid references', async () => {
